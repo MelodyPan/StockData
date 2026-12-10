@@ -14,35 +14,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  schedule_window:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 2
-    outputs:
-      allowed: ${{ steps.window.outputs.allowed }}
-    steps:
-      - name: Check actual Taiwan execution time
-        id: window
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const now = new Date();
-          const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone:'Asia/Taipei',weekday:'short',hour:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));
-          const allowed = process.env.EVENT_NAME !== 'schedule' || (['Mon','Tue','Wed','Thu','Fri'].includes(parts.weekday) && Number(parts.hour) >= 16);
-          const message = 'Taipei execution time: ' + new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Taipei',dateStyle:'short',timeStyle:'medium'}).format(now);
-          console.log(message);
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'allowed=' + allowed + '\n');
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + '\n\n' + (allowed ? 'Refresh allowed. Scheduled target: Taipei weekdays 16:00; same-evening delays are accepted.' : 'Scheduled refresh failed: outside Taipei weekday 16:00-23:59. No data was fetched. Check the scheduler timing or use workflow_dispatch for a manual retry.') + '\n');
-          if (!allowed) {
-            console.log('::error::Scheduled refresh did not run: outside Taipei weekday 16:00-23:59.');
-            process.exit(1);
-          }
-          NODE
   refresh:
-    needs: schedule_window
-    if: github.ref == 'refs/heads/main' && needs.schedule_window.outputs.allowed == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
